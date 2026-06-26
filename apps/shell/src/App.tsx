@@ -12,15 +12,128 @@ import { api, apiBase, setApiBase } from "./api";
 
 const sessionId = `s_${Math.random().toString(36).slice(2)}`;
 
-// Mirror of the backend router (packages/agent/src/autonomous.ts isLocalIntent):
-// local-data ops + trivial greetings stay on the fast path; everything else goes
-// to OpenClaw. The shell uses this to show the "OpenClaw 작동중" state.
+// ---------------------------------------------------------------------------
+// Language
+// ---------------------------------------------------------------------------
+
+type Lang = "en" | "ko";
+const LANG_KEY = "gc_lang";
+
+function getSavedLang(): Lang | null {
+  try {
+    const v = localStorage.getItem(LANG_KEY);
+    return v === "en" || v === "ko" ? v : null;
+  } catch {
+    return null;
+  }
+}
+function saveLang(lang: Lang): void {
+  try {
+    localStorage.setItem(LANG_KEY, lang);
+  } catch {
+    /* noop */
+  }
+}
+
+interface Translations {
+  placeholder: string; send: string; refine: string; undo: string;
+  homeTitle: string; settingsTitle: string; thinking: string;
+  openclawWorking: string; empty: string; backendError: string;
+  confirmTitle: string; confirmBody: string; cancel: string; run: string;
+  close: string; save: string; settingsHeading: string; settingsBody: string;
+  settingsPlaceholder: string; settingsSaved: string; refineSaved: string;
+  refineSaveFailed: string; refineError: string; actionError: string;
+  genericError: string; undoLabel: string; editedCanvas: string;
+  langHeading: string; langSub: string; langEn: string; langKo: string;
+}
+
+const UI: Record<Lang, Translations> = {
+  en: {
+    placeholder: "Say or type what you want…",
+    send: "Send",
+    refine: "Refine",
+    undo: "Undo",
+    homeTitle: "Canvas list (home)",
+    settingsTitle: "Server settings",
+    thinking: "Thinking…",
+    openclawWorking: "🦞 OpenClaw agent working…",
+    empty: "Say what you want below to begin.",
+    backendError: "Could not reach the backend. Use ⚙︎ (bottom right) to set the server URL.",
+    confirmTitle: "⚠️ Confirm action",
+    confirmBody: "Run {tool} ({sideEffect})?",
+    cancel: "Cancel",
+    run: "Run",
+    close: "Close",
+    save: "Save",
+    settingsHeading: "⚙︎ Backend server URL",
+    settingsBody:
+      "Paste the URL of the orchestrator running on your computer. " +
+      "Same Wi-Fi: http://YOUR_IP:8787. " +
+      "Remote: use a Cloudflare tunnel URL (https://….trycloudflare.com). " +
+      "Leave blank for local dev mode.",
+    settingsPlaceholder: "https://your-tunnel.trycloudflare.com",
+    settingsSaved: "Server URL saved. Loading…",
+    refineSaved: "canvas saved",
+    refineSaveFailed: "edited but could not save",
+    refineError: "Couldn't refine that.",
+    actionError: "Could not process that action.",
+    genericError: "Something went wrong.",
+    undoLabel: "Reverted.",
+    editedCanvas: "Edited canvas",
+    langHeading: "Choose your language",
+    langSub: "You can change this later in the Setup canvas.",
+    langEn: "English",
+    langKo: "한국어",
+  },
+  ko: {
+    placeholder: "원하는 것을 입력하세요…",
+    send: "전송",
+    refine: "수정",
+    undo: "되돌리기",
+    homeTitle: "캔버스 목록 (홈)",
+    settingsTitle: "서버 주소 설정",
+    thinking: "생각하는 중…",
+    openclawWorking: "🦞 OpenClaw 에이전트 작동 중…",
+    empty: "아래에 원하는 것을 입력하면 시작됩니다.",
+    backendError: "백엔드에 연결하지 못했어요. 우측 하단 ⚙︎에서 서버 주소를 설정하세요.",
+    confirmTitle: "⚠️ 실행 확인",
+    confirmBody: "{tool} ({sideEffect}) 작업을 실행할까요?",
+    cancel: "취소",
+    run: "실행",
+    close: "닫기",
+    save: "저장",
+    settingsHeading: "⚙︎ 백엔드 서버 주소",
+    settingsBody:
+      "맥북에서 실행 중인 orchestrator의 주소를 입력하세요. " +
+      "같은 와이파이면 http://맥IP:8787, " +
+      "외부면 Cloudflare 터널 URL(https://…trycloudflare.com)을 넣으면 됩니다. " +
+      "비워두면 로컬(개발)용입니다.",
+    settingsPlaceholder: "https://your-tunnel.trycloudflare.com",
+    settingsSaved: "서버 주소를 저장했어요. 불러오는 중…",
+    refineSaved: "캔버스에 저장됨",
+    refineSaveFailed: "수정했지만 저장하지 못했어요.",
+    refineError: "수정하지 못했어요.",
+    actionError: "작업을 처리하지 못했어요.",
+    genericError: "처리 중 오류가 발생했어요.",
+    undoLabel: "되돌렸어요.",
+    editedCanvas: "수정된 캔버스",
+    langHeading: "언어를 선택하세요",
+    langSub: "나중에 Setup 캔버스에서 변경할 수 있습니다.",
+    langEn: "English",
+    langKo: "한국어",
+  },
+};
+
+// ---------------------------------------------------------------------------
+// OpenClaw routing mirror (matches packages/agent/src/autonomous.ts)
+// ---------------------------------------------------------------------------
+
 const LOCAL_SIGNALS = [
-  /할\s*일|투두|todo|태스크|일정\s*(추가|등록|삭제|수정|완료|보여|확인|목록)/i,
-  /캘린더|달력|이번\s*달\s*일정|내\s*일정|월간|주간\s*일정/i,
-  /노트|캔버스|메모장|초기\s*설정|설정\s*화면|계정\s*연결/i,
-  /갤러리|사진첩|내\s*사진|이미지\s*목록/i,
-  /기억해|기억하고|기억나|기억해줘|remember|메모리|잊어/i,
+  /할\s*일|투두|todo|태스크|task|일정\s*(추가|등록|삭제|수정|완료|보여|확인|목록)/i,
+  /캘린더|달력|이번\s*달\s*일정|내\s*일정|월간|주간\s*일정|calendar/i,
+  /노트|캔버스|메모장|초기\s*설정|설정\s*화면|계정\s*연결|note|canvas/i,
+  /갤러리|사진첩|내\s*사진|이미지\s*목록|gallery/i,
+  /기억해|기억하고|기억나|기억해줘|remember|메모리|잊어|forget/i,
 ];
 const TRIVIAL_INTENT =
   /^((안녕|하이+|헬로|반가|고마|고맙|감사|좋아|알겠|아니)[가-힣]*|(네|응|예|굿|ㅇㅋ|오케이)|(hi|hello|hey|thanks?|thank you|ok(ay)?|yes|no|good)|👍)[.!?~\s]*$/i;
@@ -32,6 +145,10 @@ function isLocalIntent(text: string): boolean {
   return LOCAL_SIGNALS.some((re) => re.test(t));
 }
 
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
+
 export function App() {
   const [spec, setSpec] = useState<UISpec | null>(null);
   const [history, setHistory] = useState<UISpec[]>([]);
@@ -41,52 +158,53 @@ export function App() {
   const [confirm, setConfirm] = useState<PendingAction | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  // id of the canvas currently open, so Refine edits are saved back to it
   const [canvasId, setCanvasId] = useState<string | null>(null);
-  // OpenClaw deep-agent: is it available, and is it working on the current turn?
-  // Default optimistic (true) so a flaky/slow /health probe on mobile never
-  // permanently hides the indicator — only an explicit "not configured" turns it off.
   const [openclawAvailable, setOpenclawAvailable] = useState(true);
   const [openclawWorking, setOpenclawWorking] = useState(false);
+
+  // Language: null = first launch (show picker), otherwise persisted.
+  const [lang, setLang] = useState<Lang | null>(getSavedLang);
+
   const inputRef = useRef<HTMLInputElement>(null);
   const baseRef = useRef<HTMLInputElement>(null);
 
-  // bump a key whenever the spec changes so the canvas animates the diff
-  useEffect(() => {
-    setSeq((s) => s + 1);
-  }, [spec]);
+  // Current translations (fallback to English while picker is showing)
+  const t = UI[lang ?? "en"];
 
-  // every new response starts collapsed (one line)
-  useEffect(() => {
-    setNoteOpen(false);
-  }, [note]);
+  useEffect(() => { setSeq((s) => s + 1); }, [spec]);
+  useEffect(() => { setNoteOpen(false); }, [note]);
+
+  function chooseLang(chosen: Lang) {
+    saveLang(chosen);
+    setLang(chosen);
+  }
 
   function loadHome() {
-    api("/api/home")
+    const currentLang = lang ?? "en";
+    api(`/api/home?lang=${currentLang}`)
       .then((r) => r.json() as Promise<TurnResult>)
-      .then((t) => {
-        if (t.ui) setSpec(t.ui);
-        setNote(t.speech ?? "");
+      .then((turn) => {
+        if (turn.ui) setSpec(turn.ui);
+        setNote(turn.speech ?? "");
         setCanvasId(null);
       })
       .catch(() => {
-        setNote("백엔드에 연결하지 못했어요. 우측 하단 ⚙︎에서 서버 주소를 설정하세요.");
+        setNote(t.backendError);
         if (apiBase() === "") setShowSettings(true);
       });
   }
 
-  useEffect(loadHome, []);
+  // Run loadHome once language is set (either from localStorage or after picker).
+  useEffect(() => {
+    if (lang !== null) loadHome();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
-  // OpenClaw counts as available for the indicator whenever it's configured
-  // (object present in /health), even if a probe is momentarily flaky. Only an
-  // explicit "not configured" (null) turns the indicator off.
   useEffect(() => {
     api("/health")
       .then((r) => r.json() as Promise<{ openclaw?: unknown }>)
       .then((h) => setOpenclawAvailable(h.openclaw != null))
-      .catch(() => {
-        /* probe failed → keep the optimistic default so the badge still shows */
-      });
+      .catch(() => { /* keep optimistic default */ });
   }, []);
 
   function saveSettings() {
@@ -94,7 +212,7 @@ export function App() {
     setApiBase(url);
     setShowSettings(false);
     setSpec(null);
-    setNote("서버 주소를 저장했어요. 불러오는 중…");
+    setNote(t.settingsSaved);
     loadHome();
   }
 
@@ -106,21 +224,21 @@ export function App() {
     const heavy = openclawAvailable && !isLocalIntent(text);
     setBusy(true);
     setOpenclawWorking(heavy);
-    setNote(heavy ? "🦞 OpenClaw 에이전트가 작업 중…" : "Thinking…");
+    setNote(heavy ? t.openclawWorking : t.thinking);
     pushHistory(spec);
     try {
       const res = await api("/api/turn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input: { kind: "text", text }, sessionId }),
+        body: JSON.stringify({ input: { kind: "text", text }, sessionId, lang: lang ?? "en" }),
       });
-      const t = (await res.json()) as TurnResult;
-      if (t.confirm) setConfirm(t.confirm);
-      if (t.ui) setSpec(t.ui);
-      setNote(t.speech ?? "Done.");
-      setCanvasId(t.canvasId ?? null);
+      const turn = (await res.json()) as TurnResult;
+      if (turn.confirm) setConfirm(turn.confirm);
+      if (turn.ui) setSpec(turn.ui);
+      setNote(turn.speech ?? "Done.");
+      setCanvasId(turn.canvasId ?? null);
     } catch {
-      setNote("Something went wrong handling that intent.");
+      setNote(t.genericError);
     } finally {
       setBusy(false);
       setOpenclawWorking(false);
@@ -136,11 +254,11 @@ export function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sessionId }),
       });
-      const t = (await res.json()) as TurnResult;
-      if (t.ui) setSpec(t.ui);
-      setNote(t.speech ?? (approve ? "완료." : "취소됨."));
+      const turn = (await res.json()) as TurnResult;
+      if (turn.ui) setSpec(turn.ui);
+      setNote(turn.speech ?? (approve ? "Done." : "Cancelled."));
     } catch {
-      setNote("확인 처리 중 오류가 발생했어요.");
+      setNote(t.genericError);
     } finally {
       setBusy(false);
     }
@@ -162,35 +280,30 @@ export function App() {
       });
       const r = (await res.json()) as RefineResult;
       setSpec(r.next);
-      // Always persist a refined canvas: update the open one, or create a new
-      // canvas when this screen wasn't linked to one yet (e.g. cached/templated).
       const savedId = await persistCanvas(r.next, canvasId);
       if (savedId) {
         setCanvasId(savedId);
-        setNote(r.note ? `${r.note} · 캔버스에 저장됨` : "캔버스에 저장됨");
+        setNote(r.note ? `${r.note} · ${t.refineSaved}` : t.refineSaved);
       } else {
-        setNote(r.note ? `${r.note} · 저장 실패` : "수정했지만 저장하지 못했어요.");
+        setNote(r.note ? `${r.note} · ${t.refineSaveFailed}` : t.refineSaveFailed);
       }
     } catch {
-      setNote("Couldn't refine that.");
+      setNote(t.refineError);
     } finally {
       setBusy(false);
     }
   }
 
-  // Persist a (refined) canvas spec. Updates the given id, or creates a new
-  // canvas. Returns the canvas id, or null if saving failed.
   async function persistCanvas(
     next: UISpec,
     existingId: string | null,
   ): Promise<string | null> {
-    const title =
-      (typeof next.children?.find((c) => c.type === "Heading")?.props?.text === "string"
+    const fallbackTitle = t.editedCanvas;
+    const title = (
+      typeof next.children?.find((c) => c.type === "Heading")?.props?.text === "string"
         ? (next.children.find((c) => c.type === "Heading")!.props!.text as string)
-        : "수정된 캔버스"
-      )
-        .trim()
-        .slice(0, 50) || "수정된 캔버스";
+        : fallbackTitle
+    ).trim().slice(0, 50) || fallbackTitle;
     try {
       const res = await api("/api/action", {
         method: "POST",
@@ -201,8 +314,8 @@ export function App() {
             : { tool: "notes.create", args: { title, spec: next }, sessionId },
         ),
       });
-      const t = (await res.json()) as TurnResult;
-      return existingId ?? t.canvasId ?? null;
+      const turn = (await res.json()) as TurnResult;
+      return existingId ?? turn.canvasId ?? null;
     } catch {
       return null;
     }
@@ -213,12 +326,11 @@ export function App() {
       if (h.length === 0) return h;
       const prev = h[h.length - 1]!;
       setSpec(prev);
-      setNote("Reverted.");
+      setNote(t.undoLabel);
       return h.slice(0, -1);
     });
   }
 
-  // Direct UI interaction (e.g. tapping a list item, saving a sketch) — no LLM.
   async function doAction(
     action: Extract<UIAction, { kind: "tool" }>,
     payload?: Record<string, unknown>,
@@ -231,21 +343,18 @@ export function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tool: action.tool,
-          // explicit action args win over form-collected payload, so a button
-          // with its own args (e.g. 🗑 delete {service}) isn't clobbered by
-          // empty form fields on the same screen.
           args: { ...(payload ?? {}), ...(action.args ?? {}) },
           view: action.view,
           sessionId,
         }),
       });
-      const t = (await res.json()) as TurnResult;
-      if (t.confirm) setConfirm(t.confirm);
-      if (t.ui) setSpec(t.ui);
-      if (t.speech) setNote(t.speech);
-      setCanvasId(t.canvasId ?? null);
+      const turn = (await res.json()) as TurnResult;
+      if (turn.confirm) setConfirm(turn.confirm);
+      if (turn.ui) setSpec(turn.ui);
+      if (turn.speech) setNote(turn.speech);
+      setCanvasId(turn.canvasId ?? null);
     } catch {
-      setNote("작업을 처리하지 못했어요.");
+      setNote(t.actionError);
     } finally {
       setBusy(false);
     }
@@ -269,6 +378,49 @@ export function App() {
     else void doRefine(text);
   }
 
+  // ---------------------------------------------------------------------------
+  // First-launch language picker
+  // ---------------------------------------------------------------------------
+
+  if (lang === null) {
+    return (
+      <div className="shell-root">
+        <main className="shell-canvas" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div className="confirm-modal" style={{ maxWidth: 340, textAlign: "center" }}>
+            <h2 className="confirm-title" style={{ fontSize: "1.3rem", marginBottom: 8 }}>
+              🌐 {UI.en.langHeading}
+            </h2>
+            <p style={{ color: "var(--ds-text-2)", fontSize: "0.85rem", marginBottom: 24 }}>
+              {UI.en.langSub}
+            </p>
+            <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+              <button
+                className="confirm-ok"
+                type="button"
+                style={{ flex: 1, fontSize: "1rem", padding: "12px 0" }}
+                onClick={() => chooseLang("en")}
+              >
+                🇺🇸 English
+              </button>
+              <button
+                className="confirm-ok"
+                type="button"
+                style={{ flex: 1, fontSize: "1rem", padding: "12px 0" }}
+                onClick={() => chooseLang("ko")}
+              >
+                🇰🇷 한국어
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Main shell
+  // ---------------------------------------------------------------------------
+
   return (
     <div className="shell-root">
       <main className="shell-canvas">
@@ -277,16 +429,16 @@ export function App() {
             {renderUISpec(spec, { onAction })}
           </div>
         ) : (
-          <p className="shell-dim">Say what you want below to begin.</p>
+          <p className="shell-dim">{t.empty}</p>
         )}
       </main>
 
       {confirm && (
         <div className="confirm-backdrop">
           <div className="confirm-modal">
-            <h3 className="confirm-title">⚠️ 실행 확인</h3>
+            <h3 className="confirm-title">{t.confirmTitle}</h3>
             <p className="confirm-body">
-              <code>{confirm.tool}</code> ({confirm.sideEffect}) 작업을 실행할까요?
+              <code>{confirm.tool}</code> ({confirm.sideEffect})
               <br />
               {confirm.label}
             </p>
@@ -297,7 +449,7 @@ export function App() {
                 onClick={() => void resolveConfirm(false)}
                 disabled={busy}
               >
-                취소
+                {t.cancel}
               </button>
               <button
                 className="confirm-ok"
@@ -305,7 +457,7 @@ export function App() {
                 onClick={() => void resolveConfirm(true)}
                 disabled={busy}
               >
-                실행
+                {t.run}
               </button>
             </div>
           </div>
@@ -316,7 +468,7 @@ export function App() {
         {openclawWorking && (
           <div className="openclaw-status" role="status">
             <span className="openclaw-dot" />
-            🦞 OpenClaw 에이전트 작동 중…
+            {t.openclawWorking}
           </div>
         )}
         {note && (
@@ -325,7 +477,7 @@ export function App() {
             className={`shell-note ${noteOpen ? "open" : "collapsed"}`}
             onClick={() => setNoteOpen((o) => !o)}
             aria-expanded={noteOpen}
-            title={noteOpen ? "접기" : "전체 보기"}
+            title={noteOpen ? "Collapse" : "Expand"}
           >
             <span className="shell-note-chevron">{noteOpen ? "▾" : "▸"}</span>
             <span className="shell-note-text">
@@ -346,31 +498,31 @@ export function App() {
               ref={inputRef}
               name="command"
               className="shell-input"
-              placeholder="Say or type what you want…"
+              placeholder={t.placeholder}
               autoComplete="off"
               disabled={busy}
             />
           </span>
           <button className="shell-send" type="submit" disabled={busy}>
-            Send
+            {t.send}
           </button>
           <button
             className="shell-secondary"
             type="button"
             onClick={() => submit("refine")}
             disabled={busy || !spec}
-            title="Modify the current screen"
+            title={t.refine}
           >
-            Refine
+            {t.refine}
           </button>
           <button
             className="shell-secondary"
             type="button"
             onClick={undo}
             disabled={busy || history.length === 0}
-            title="Undo last change"
+            title={t.undo}
           >
-            Undo
+            {t.undo}
           </button>
           <button
             className="shell-secondary"
@@ -380,7 +532,7 @@ export function App() {
               loadHome();
             }}
             disabled={busy}
-            title="캔버스 목록 (홈)"
+            title={t.homeTitle}
           >
             🏠
           </button>
@@ -388,7 +540,7 @@ export function App() {
             className="shell-secondary"
             type="button"
             onClick={() => setShowSettings(true)}
-            title="서버 주소 설정"
+            title={t.settingsTitle}
           >
             ⚙︎
           </button>
@@ -398,26 +550,48 @@ export function App() {
       {showSettings && (
         <div className="confirm-backdrop">
           <div className="confirm-modal">
-            <h3 className="confirm-title">⚙︎ 백엔드 서버 주소</h3>
-            <p className="confirm-body">
-              맥북에서 실행 중인 orchestrator의 주소를 입력하세요. 같은 와이파이면
-              <code> http://맥IP:8787</code>, 외부면 Cloudflare 터널 URL
-              (<code>https://…trycloudflare.com</code>)을 넣으면 됩니다. 비워두면 로컬(개발)용입니다.
-            </p>
+            <h3 className="confirm-title">{t.settingsHeading}</h3>
+            <p className="confirm-body">{t.settingsBody}</p>
             <input
               ref={baseRef}
               className="shell-input"
               defaultValue={apiBase()}
-              placeholder="https://your-tunnel.trycloudflare.com"
+              placeholder={t.settingsPlaceholder}
               autoComplete="off"
               style={{ width: "100%", marginTop: 4 }}
             />
+            <div style={{ marginTop: 12, display: "flex", gap: 8, alignItems: "center" }}>
+              <span style={{ fontSize: "0.8rem", color: "var(--ds-text-2)", flex: 1 }}>
+                {t.langEn === "English" ? "Language:" : "언어:"}
+              </span>
+              <button
+                className={`shell-secondary${lang === "en" ? " active" : ""}`}
+                type="button"
+                style={{ fontWeight: lang === "en" ? 700 : 400 }}
+                onClick={() => chooseLang("en")}
+              >
+                EN
+              </button>
+              <button
+                className={`shell-secondary${lang === "ko" ? " active" : ""}`}
+                type="button"
+                style={{ fontWeight: lang === "ko" ? 700 : 400 }}
+                onClick={() => chooseLang("ko")}
+              >
+                KO
+              </button>
+            </div>
             <div className="confirm-actions">
               <button className="confirm-cancel" type="button" onClick={() => setShowSettings(false)}>
-                닫기
+                {t.close}
               </button>
-              <button className="confirm-ok" type="button" onClick={saveSettings} style={{ background: "linear-gradient(135deg, var(--ds-accent), var(--ds-accent-2))", color: "#fff" }}>
-                저장
+              <button
+                className="confirm-ok"
+                type="button"
+                onClick={saveSettings}
+                style={{ background: "linear-gradient(135deg, var(--ds-accent), var(--ds-accent-2))", color: "#fff" }}
+              >
+                {t.save}
               </button>
             </div>
           </div>

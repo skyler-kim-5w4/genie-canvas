@@ -92,26 +92,26 @@ function notesListSpec(data: unknown): UISpec {
   const rest = notes.filter((n) => !n.pinned);
 
   const children: UINode[] = [
-    { type: "Heading", props: { text: `캔버스 (${rest.length})` } },
+    { type: "Heading", props: { text: `Canvases (${rest.length})` } },
   ];
   // Pinned (setup / credentials) always shown first, in their own section.
   if (pinned.length > 0) {
     children.push({
       type: "Section",
-      props: { title: "고정" },
+      props: { title: "Pinned" },
       children: [{ type: "List", children: pinned.map(noteItem) }],
     });
   }
   if (rest.length > 0) {
     children.push({
       type: "Section",
-      props: { title: pinned.length > 0 ? "내 캔버스" : "" },
+      props: { title: pinned.length > 0 ? "My Canvases" : "" },
       children: [{ type: "List", children: rest.map(noteItem) }],
     });
   } else {
     children.push({
       type: "Text",
-      props: { text: "아직 만든 캔버스가 없어요. 무언가 만들어 달라고 해보세요." },
+      props: { text: "No canvases yet. Ask me to make something!" },
     });
   }
   return { type: "Screen", children };
@@ -127,7 +127,7 @@ function oneNote(data: unknown): Note | undefined {
 
 function noteDetailSpec(data: unknown): UISpec {
   const note = oneNote(data);
-  if (!note) return { type: "Screen", children: [{ type: "Heading", props: { text: "캔버스를 찾을 수 없습니다" } }] };
+  if (!note) return { type: "Screen", children: [{ type: "Heading", props: { text: "Canvas not found" } }] };
   return {
     type: "Screen",
     children: [
@@ -136,13 +136,13 @@ function noteDetailSpec(data: unknown): UISpec {
         children: [
           {
             type: "Button",
-            props: { label: "← 목록" },
+            props: { label: "← Back" },
             actions: { onPress: { kind: "tool", tool: "notes.search", args: { query: "" }, view: "notes.list" } },
           },
         ],
       },
       { type: "Heading", props: { text: note.title } },
-      { type: "Text", props: { text: note.body || "(내용 없음)" } },
+      { type: "Text", props: { text: note.body || "(empty)" } },
     ],
   };
 }
@@ -150,7 +150,7 @@ function noteDetailSpec(data: unknown): UISpec {
 function canvasViewSpec(data: unknown): UISpec {
   const note = oneNote(data);
   if (!note || !note.spec) {
-    return { type: "Screen", children: [{ type: "Heading", props: { text: "캔버스를 찾을 수 없습니다" } }] };
+    return { type: "Screen", children: [{ type: "Heading", props: { text: "Canvas not found" } }] };
   }
   // toolbar (id-tagged so re-rendering an edited canvas never doubles it)
   const toolbar: UISpec = {
@@ -159,19 +159,19 @@ function canvasViewSpec(data: unknown): UISpec {
     children: [
       {
         type: "Button",
-        props: { label: "← 목록" },
+        props: { label: "← Back" },
         actions: { onPress: { kind: "tool", tool: "notes.search", args: { query: "" }, view: "notes.list" } },
       },
       {
         type: "Button",
-        props: { label: "🗑 삭제" },
+        props: { label: "🗑 Delete" },
         actions: { onPress: { kind: "tool", tool: "notes.delete", args: { id: note.id }, view: "notes.list" } },
       },
     ],
   };
   const editHint: UISpec = {
     type: "Text",
-    props: { text: "수정하려면 아래 입력창에 명령을 적고 Refine을 누르세요 (이 캔버스에 저장됩니다)." },
+    props: { text: "Type a command below and press Refine to edit this canvas (changes are saved)." },
   };
   const spec = note.spec;
   const inner = spec.type === "Screen" && Array.isArray(spec.children) ? spec.children : [spec];
@@ -257,78 +257,73 @@ export const notesManifest: CapabilityManifest = assertManifest({
 const SETUP_CANVAS_SPEC: UISpec = {
   type: "Screen",
   children: [
-    { type: "Heading", props: { text: "초기 설정" } },
-    { type: "Text", props: { text: "앱을 처음 사용할 때 필요한 기본 설정이에요. 값을 바꾼 뒤 저장을 누르세요." } },
+    { type: "Heading", props: { text: "Setup" } },
+    { type: "Text", props: { text: "Basic settings for Genie Canvas. Change values and press Save." } },
     {
       type: "Section",
-      props: { title: "기본" },
+      props: { title: "General" },
       children: [
         {
           type: "Field",
-          props: { label: "언어" },
-          children: [{ type: "Select", id: "language", props: { options: ["한국어", "English"] } }],
+          props: { label: "Language" },
+          children: [{ type: "Select", id: "language", props: { options: ["English", "한국어"] } }],
         },
         {
           type: "Field",
-          props: { label: "LLM API Key (Z.ai)" },
-          children: [{ type: "TextInput", id: "llmApiKey", props: { type: "password", placeholder: "비워두면 기존 키 유지" } }],
-        },
-        {
-          type: "Field",
-          props: { label: "OpenClaw 심층 에이전트" },
-          children: [{ type: "Select", id: "openclawEnabled", props: { options: ["사용", "사용 안 함"] } }],
+          props: { label: "OpenClaw deep agent" },
+          children: [{ type: "Select", id: "openclawEnabled", props: { options: ["Disabled", "Enabled"] } }],
         },
       ],
     },
     {
       type: "Button",
-      props: { label: "저장" },
+      props: { label: "Save" },
       actions: { onPress: { kind: "tool", tool: "config.saveSetup", view: "config.saved" } },
     },
-    { type: "Text", props: { text: "ℹ️ API 키 등 민감 정보는 이 기기에만 저장됩니다." } },
+    { type: "Text", props: { text: "ℹ️ All settings are stored locally on this device only." } },
   ],
 };
 
 const CREDENTIALS_CANVAS_SPEC: UISpec = {
   type: "Screen",
   children: [
-    { type: "Heading", props: { text: "OpenClaw 계정 연결" } },
-    { type: "Text", props: { text: "OpenClaw가 사용할 서비스 계정을 입력하세요. 서비스별로 저장됩니다." } },
+    { type: "Heading", props: { text: "Connected Accounts" } },
+    { type: "Text", props: { text: "Accounts for OpenClaw to use. Stored per service." } },
     {
       type: "Section",
-      props: { title: "계정" },
+      props: { title: "Account" },
       children: [
         {
           type: "Field",
-          props: { label: "서비스" },
-          children: [{ type: "TextInput", id: "service", props: { placeholder: "예: telegram, gmail, github" } }],
+          props: { label: "Service" },
+          children: [{ type: "TextInput", id: "service", props: { placeholder: "e.g. telegram, gmail, github" } }],
         },
         {
           type: "Field",
-          props: { label: "아이디 / 이메일 / 전화번호" },
-          children: [{ type: "TextInput", id: "username", props: { placeholder: "계정 아이디" } }],
+          props: { label: "Username / Email / Phone" },
+          children: [{ type: "TextInput", id: "username", props: { placeholder: "account id" } }],
         },
         {
           type: "Field",
-          props: { label: "비밀번호 / 토큰" },
+          props: { label: "Password / Token" },
           children: [{ type: "TextInput", id: "password", props: { type: "password", placeholder: "●●●●●●" } }],
         },
       ],
     },
     {
       type: "Button",
-      props: { label: "저장" },
+      props: { label: "Save" },
       actions: { onPress: { kind: "tool", tool: "config.saveCredential", view: "config.saved" } },
     },
-    { type: "Text", props: { text: "⚠️ 비밀번호/토큰은 이 기기의 로컬 DB에 저장됩니다(평문). 공용 기기에서는 주의하세요." } },
+    { type: "Text", props: { text: "⚠️ Passwords/tokens are stored in plaintext in the local DB. Use with caution on shared devices." } },
   ],
 };
 
 /** The two pinned canvases seeded into every notes store. */
 export function seedCanvases(): Note[] {
   return [
-    { id: "canvas_setup", title: "초기 설정", body: "", spec: SETUP_CANVAS_SPEC, pinned: true, createdAt: 2, updatedAt: 2 },
-    { id: "canvas_credentials", title: "OpenClaw 계정", body: "", spec: CREDENTIALS_CANVAS_SPEC, pinned: true, createdAt: 1, updatedAt: 1 },
+    { id: "canvas_setup", title: "Setup", body: "", spec: SETUP_CANVAS_SPEC, pinned: true, createdAt: 2, updatedAt: 2 },
+    { id: "canvas_credentials", title: "Connected Accounts", body: "", spec: CREDENTIALS_CANVAS_SPEC, pinned: true, createdAt: 1, updatedAt: 1 },
   ];
 }
 

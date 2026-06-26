@@ -6,9 +6,14 @@ export const IntentInputSchema = z.object({
   text: z.string(),
 });
 
+export const LangSchema = z.enum(["en", "ko"]).default("en");
+export type Lang = z.infer<typeof LangSchema>;
+
 export const IntentTurnSchema = z.object({
   input: IntentInputSchema,
   sessionId: z.string(),
+  /** UI language. "en" (default) or "ko". */
+  lang: LangSchema.optional(),
 });
 export type IntentTurn = z.infer<typeof IntentTurnSchema>;
 

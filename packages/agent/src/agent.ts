@@ -2,6 +2,7 @@ import {
   UISpecSchema,
   requiresConfirmation,
   type IntentTurn,
+  type Lang,
   type PendingAction,
   type RefineRequest,
   type RefineResult,
@@ -12,11 +13,11 @@ import {
 import type { LLMProvider, Message, ToolSchema } from "@anr/llm";
 import { CapabilityRegistry, type HostCapability } from "./registry.js";
 import {
-  ORCHESTRATOR_SYSTEM,
+  buildOrchestratorSystem,
+  buildAutonomousSystem,
   REFINE_SYSTEM,
   GENERATIVE_SYSTEM,
   CAPABILITY_CODEGEN_SYSTEM,
-  AUTONOMOUS_SYSTEM,
 } from "./prompts.js";
 import {
   isLocalIntent,
@@ -111,11 +112,13 @@ export class Agent {
 
   /** Run one intent: tool-calling loop, then project a UI. */
   async runTurn(intent: IntentTurn): Promise<TurnResult> {
+    const lang: Lang = intent.lang ?? "en";
+
     // Heavy/multi-step intents → delegate to the OpenClaw deep agent (when one
     // is configured). Any failure (gateway down, bad output) falls through to
     // the normal fast loop, so the app never regresses when OpenClaw is absent.
     if (this.autonomous && this.heavyIntent(intent.input.text)) {
-      const auto = await this.runAutonomous(intent.input.text).catch(() => undefined);
+      const auto = await this.runAutonomous(intent.input.text, lang).catch(() => undefined);
       if (auto) return auto;
     }
 
@@ -128,10 +131,11 @@ export class Agent {
     let tools = this.toolList();
     let finalText = "";
 
+    const base = buildOrchestratorSystem(lang);
     const facts = this.userContext ? await this.userContext() : undefined;
     const system = facts
-      ? `${ORCHESTRATOR_SYSTEM}\n\nKnown facts about the user (use when relevant):\n${facts}`
-      : ORCHESTRATOR_SYSTEM;
+      ? `${base}\n\nKnown facts about the user (use when relevant):\n${facts}`
+      : base;
 
     for (let step = 0; step < this.maxSteps; step++) {
       const res = await this.provider.generate({
@@ -226,13 +230,13 @@ export class Agent {
    * output can't be turned into a valid screen. This path only researches and
    * synthesizes; it never executes destructive tools (those keep the gate).
    */
-  async runAutonomous(rawGoal: string): Promise<TurnResult | undefined> {
+  async runAutonomous(rawGoal: string, lang: Lang = "en"): Promise<TurnResult | undefined> {
     const provider = this.autonomous;
     if (!provider) return undefined;
     const goal = stripHeavyMarker(rawGoal);
 
     const res = await provider.generate({
-      system: AUTONOMOUS_SYSTEM,
+      system: buildAutonomousSystem(lang),
       messages: [{ role: "user", content: goal }],
       maxTokens: 4096,
     });
@@ -602,12 +606,12 @@ function withCanvasToolbar(ui: UISpec, canvasId: string | undefined): UISpec {
     children: [
       {
         type: "Button",
-        props: { label: "← 목록" },
+        props: { label: "← Back" },
         actions: { onPress: { kind: "tool", tool: "notes.search", args: { query: "" }, view: "notes.list" } },
       },
       {
         type: "Button",
-        props: { label: "🗑 삭제" },
+        props: { label: "🗑 Delete" },
         actions: { onPress: { kind: "tool", tool: "notes.delete", args: { id: canvasId }, view: "notes.list" } },
       },
     ],

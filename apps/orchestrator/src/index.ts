@@ -90,7 +90,7 @@ const agent = new Agent(provider, registry, {
 });
 
 /** Initial canvas: render the primary capability's first template with live data. */
-async function homeTurn(): Promise<TurnResult> {
+async function homeTurn(lang: "en" | "ko" = "en"): Promise<TurnResult> {
   const cap = primaryCap;
   const tpl = cap?.templates?.[0];
   const resource = cap?.resources[0];
@@ -100,11 +100,11 @@ async function homeTurn(): Promise<TurnResult> {
     ui = tpl.build(data);
   }
   const name = store.recall("name");
-  return TurnResultSchema.parse({
-    speech: name ? `다시 오셨네요, ${name}님. 무엇을 할까요?` : "무엇을 할까요?",
-    ui,
-    actionsTaken: [],
-  });
+  const greeting =
+    lang === "ko"
+      ? name ? `다시 오셨네요, ${name}님. 무엇을 할까요?` : "무엇을 할까요?"
+      : name ? `Welcome back, ${name}. What can I do for you?` : "What would you like to do?";
+  return TurnResultSchema.parse({ speech: greeting, ui, actionsTaken: [] });
 }
 
 function logEvents(
@@ -173,8 +173,9 @@ const server = createServer(async (req, res) => {
       });
       return;
     }
-    if (req.method === "GET" && url === "/api/home") {
-      json(res, 200, await homeTurn());
+    if (req.method === "GET" && url.startsWith("/api/home")) {
+      const lang = (new URL(url, "http://x").searchParams.get("lang") ?? "en") as "en" | "ko";
+      json(res, 200, await homeTurn(lang));
       return;
     }
     if (req.method === "POST" && url === "/api/turn") {
@@ -209,7 +210,7 @@ const server = createServer(async (req, res) => {
       const sessionId = body.sessionId ?? "";
       const action = pending.get(sessionId);
       if (!action) {
-        json(res, 200, { speech: "확인할 작업이 없어요.", actionsTaken: [] });
+        json(res, 200, { speech: "Nothing to confirm.", actionsTaken: [] });
         return;
       }
       pending.delete(sessionId);
@@ -219,7 +220,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && url === "/api/cancel") {
       const body = (await readBody(req)) as { sessionId?: string };
       pending.delete(body.sessionId ?? "");
-      json(res, 200, { speech: "취소했어요.", actionsTaken: [] });
+      json(res, 200, { speech: "Cancelled.", actionsTaken: [] });
       return;
     }
     if (req.method === "POST" && url === "/api/refine") {
