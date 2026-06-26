@@ -1,0 +1,29 @@
+{
+  "name": "@anr/orchestrator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anr/protocol": "workspace:*",
+    "@anr/llm": "workspace:*",
+    "@anr/agent": "workspace:*",
+    "@anr/mcp": "workspace:*",
+    "@anr/sandbox": "workspace:*",
+    "@anr/state": "workspace:*",
+    "@anr/cap-notes": "workspace:*",
+    "@anr/cap-tasks": "workspace:*",
+    "@anr/cap-calendar": "workspace:*",
+    "@anr/cap-gallery": "workspace:*",
+    "@anr/cap-web": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2"
+  }
+}

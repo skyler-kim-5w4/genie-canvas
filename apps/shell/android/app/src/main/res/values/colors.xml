@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- match the web UI background so the system bars blend in (light "Liquid Glass" theme) -->
+    <color name="anr_bg">#EEF2FB</color>
+</resources>

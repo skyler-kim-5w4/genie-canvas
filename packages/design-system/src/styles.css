@@ -1,0 +1,313 @@
+/* =====================================================================
+   Liquid Glass — light tone (iOS 26 style)
+   A luminous, translucent material: bright specular rim, soft outer
+   float shadow, refracted/brightened backdrop. Concentric round radii,
+   springy motion. Only presentation — component markup is untouched.
+   ===================================================================== */
+
+:root {
+  /* --- canvas / ink --- */
+  --ds-bg: #eaf0f8;
+  --ds-text: #1c1c1e;        /* iOS label */
+  --ds-text-dim: #6b7280;    /* secondary label */
+  --ds-text-faint: #9aa1ad;  /* tertiary */
+
+  /* --- accent (iOS blue → indigo) --- */
+  --ds-accent: #0a84ff;
+  --ds-accent-2: #5e5ce6;
+  --ds-accent-soft: rgba(10, 132, 255, 0.14);
+  --ds-on-accent: #ffffff;
+
+  /* --- liquid glass material --- */
+  --ds-surface: rgba(255, 255, 255, 0.52);   /* primary glass */
+  --ds-surface-2: rgba(255, 255, 255, 0.68); /* inputs / raised glass */
+  --ds-surface-3: rgba(255, 255, 255, 0.82); /* floating chrome (bars/sheets) */
+  --ds-border: rgba(255, 255, 255, 0.6);     /* bright glass edge */
+  --ds-border-strong: rgba(255, 255, 255, 0.9);
+  --ds-hairline: rgba(17, 24, 39, 0.08);     /* faint dark separator */
+
+  --ds-blur: 22px;
+  --ds-blur-strong: 30px;
+
+  /* specular rim: bright top edge + faint bottom lensing, inside the glass */
+  --ds-rim:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.45),
+    inset 0 -8px 16px -8px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 1px rgba(17, 24, 39, 0.06);
+  /* outer float shadow — diffuse, soft, layered */
+  --ds-float:
+    0 1px 1px rgba(17, 24, 39, 0.04),
+    0 8px 24px -6px rgba(17, 24, 39, 0.12),
+    0 18px 50px -12px rgba(31, 41, 92, 0.14);
+  --ds-shadow: var(--ds-float);
+
+  --ds-radius: 24px;
+  --ds-radius-sm: 16px;
+  --ds-radius-lg: 30px;
+  --ds-gap: 12px;
+  --ds-ease: cubic-bezier(0.22, 0.7, 0.25, 1);
+  --ds-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ds-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+}
+
+@keyframes ds-fade-up {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ds-pop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+/* slow specular drift across glass — the "liquid" shimmer */
+@keyframes ds-sheen {
+  0%, 100% { opacity: 0.55; transform: translateX(-12%); }
+  50% { opacity: 0.9; transform: translateX(12%); }
+}
+
+/* =====================================================================
+   Layout primitives
+   ===================================================================== */
+.ds-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-gap);
+  color: var(--ds-text);
+  font-family: var(--ds-font);
+  letter-spacing: -0.01em;
+}
+.ds-stack { display: flex; flex-direction: column; gap: var(--ds-gap); }
+.ds-row { display: flex; flex-direction: row; gap: var(--ds-gap); align-items: center; }
+.ds-grid { display: grid; gap: var(--ds-gap); }
+.ds-spacer { flex: 1; }
+.ds-divider { border: none; border-top: 1px solid var(--ds-hairline); margin: 8px 0; }
+
+/* =====================================================================
+   Display
+   ===================================================================== */
+.ds-heading {
+  font-size: 26px; font-weight: 700; letter-spacing: -0.022em;
+  margin: 0; color: var(--ds-text);
+}
+.ds-text { font-size: 15px; line-height: 1.55; color: var(--ds-text-dim); margin: 0; }
+.ds-badge {
+  display: inline-block; padding: 4px 12px; border-radius: 999px;
+  background: var(--ds-surface-3);
+  border: 1px solid var(--ds-border);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  backdrop-filter: blur(10px) saturate(160%);
+  box-shadow: var(--ds-rim);
+  color: var(--ds-accent); font-size: 12px; font-weight: 600;
+  letter-spacing: 0;
+}
+.ds-image {
+  max-width: 100%; border-radius: var(--ds-radius); display: block;
+  box-shadow: 0 6px 20px -8px rgba(17, 24, 39, 0.25);
+}
+.ds-icon { font-size: 16px; }
+.ds-avatar {
+  display: inline-grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 999px; background: var(--ds-surface-2);
+  border: 1px solid var(--ds-border); box-shadow: var(--ds-rim);
+  color: var(--ds-text); font-size: 13px; font-weight: 600;
+}
+
+/* =====================================================================
+   Liquid glass surfaces (the core material)
+   ===================================================================== */
+.ds-card, .ds-calendar, .ds-gallery, .ds-chart, .ds-diagram, .ds-modal, .ds-list-item {
+  position: relative;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  -webkit-backdrop-filter: blur(var(--ds-blur)) saturate(180%) brightness(1.06);
+  backdrop-filter: blur(var(--ds-blur)) saturate(180%) brightness(1.06);
+  box-shadow: var(--ds-rim), var(--ds-float);
+  isolation: isolate;
+}
+/* drifting top sheen — gives the surface its living, refractive feel */
+.ds-card::before, .ds-calendar::before, .ds-gallery::before,
+.ds-chart::before, .ds-diagram::before, .ds-list-item::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  border-radius: inherit; pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(255, 255, 255, 0) 38%,
+    rgba(255, 255, 255, 0) 62%,
+    rgba(255, 255, 255, 0.28) 100%
+  );
+  mix-blend-mode: screen;
+}
+.ds-card { padding: 18px; }
+.ds-calendar, .ds-gallery, .ds-chart, .ds-diagram { padding: 16px; }
+
+/* entrance animation for main blocks (subtle stagger) */
+.ds-card, .ds-list-item, .ds-chart, .ds-diagram, .ds-calendar, .ds-gallery, .ds-image {
+  animation: ds-fade-up 0.48s var(--ds-ease) both;
+}
+.ds-list-item:nth-child(2), .ds-card:nth-child(2) { animation-delay: 0.04s; }
+.ds-list-item:nth-child(3), .ds-card:nth-child(3) { animation-delay: 0.08s; }
+.ds-list-item:nth-child(4), .ds-card:nth-child(4) { animation-delay: 0.12s; }
+.ds-list-item:nth-child(5), .ds-card:nth-child(5) { animation-delay: 0.16s; }
+.ds-list-item:nth-child(6), .ds-card:nth-child(6) { animation-delay: 0.2s; }
+.ds-list-item:nth-child(n + 7), .ds-card:nth-child(n + 7) { animation-delay: 0.24s; }
+
+.ds-card { transition: transform 0.22s var(--ds-spring), box-shadow 0.22s var(--ds-ease); }
+.ds-card:active { transform: scale(0.985); }
+
+.ds-section { display: flex; flex-direction: column; gap: 10px; }
+.ds-section-title, .ds-modal-title {
+  font-size: 17px; font-weight: 680; margin: 0; letter-spacing: -0.02em;
+}
+.ds-tabs { display: flex; gap: 8px; }
+
+/* =====================================================================
+   Modal / sheet
+   ===================================================================== */
+.ds-modal-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(120, 130, 150, 0.22);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
+  backdrop-filter: blur(8px) saturate(120%);
+  display: grid; place-items: center; z-index: 50; padding: 16px;
+  animation: ds-fade-up 0.22s ease;
+}
+.ds-modal {
+  padding: 24px; min-width: 320px;
+  background: var(--ds-surface-3);
+  -webkit-backdrop-filter: blur(var(--ds-blur-strong)) saturate(180%);
+  backdrop-filter: blur(var(--ds-blur-strong)) saturate(180%);
+  border-radius: var(--ds-radius-lg);
+  animation: ds-pop 0.32s var(--ds-spring) both;
+}
+
+/* =====================================================================
+   List
+   ===================================================================== */
+.ds-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.ds-list-item {
+  border-radius: var(--ds-radius-sm);
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: transform 0.2s var(--ds-spring), box-shadow 0.2s var(--ds-ease), background 0.2s;
+}
+.ds-list-item:hover {
+  background: var(--ds-surface-2);
+  box-shadow: var(--ds-rim), 0 10px 30px -8px rgba(31, 41, 92, 0.18);
+}
+.ds-list-item:active { transform: scale(0.985); }
+.ds-list-item-title { font-weight: 640; display: block; letter-spacing: -0.01em; }
+.ds-list-item .ds-text {
+  margin: 3px 0 0; font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ds-table { width: 100%; border-collapse: collapse; }
+.ds-table td, .ds-table th {
+  padding: 10px 12px; border-bottom: 1px solid var(--ds-hairline); text-align: left;
+}
+.ds-table th { font-weight: 640; color: var(--ds-text); }
+.ds-table td { color: var(--ds-text-dim); }
+
+/* =====================================================================
+   Calendar / gallery
+   ===================================================================== */
+.ds-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ds-gallery .ds-image { border-radius: 14px; }
+.ds-cal-title { font-size: 17px; font-weight: 700; margin-bottom: 12px; text-align: center; letter-spacing: -0.02em; }
+.ds-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.ds-cal-head { margin-bottom: 4px; }
+.ds-cal-weekday { text-align: center; font-size: 12px; color: var(--ds-text-faint); padding: 4px 0; font-weight: 600; }
+.ds-cal-cell {
+  min-height: 64px; border: 1px solid var(--ds-hairline); border-radius: 12px;
+  padding: 5px; display: flex; flex-direction: column; gap: 2px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.35);
+}
+.ds-cal-cell.empty { background: transparent; border-color: transparent; }
+.ds-cal-cell.today {
+  border-color: transparent;
+  background: var(--ds-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--ds-accent);
+}
+.ds-cal-day { font-size: 12px; color: var(--ds-text-dim); font-weight: 600; }
+.ds-cal-cell.today .ds-cal-day { color: var(--ds-accent); font-weight: 700; }
+.ds-cal-event {
+  font-size: 10.5px; line-height: 1.3;
+  background: linear-gradient(135deg, var(--ds-accent), var(--ds-accent-2)); color: #fff;
+  border-radius: 6px; padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 2px 6px -2px rgba(10, 132, 255, 0.5);
+}
+.ds-cal-more { font-size: 10px; color: var(--ds-text-faint); padding-left: 2px; }
+
+/* =====================================================================
+   Chart / diagram
+   ===================================================================== */
+.ds-chart-title { font-size: 15px; font-weight: 660; margin-bottom: 8px; letter-spacing: -0.01em; }
+.ds-chart-svg { width: 100%; height: auto; }
+.ds-chart-empty, .ds-diagram-empty { color: var(--ds-text-faint); font-size: 13px; padding: 12px 0; text-align: center; }
+.ds-chart-axis { fill: var(--ds-text-faint); font-size: 10px; }
+.ds-chart-legend { fill: var(--ds-text); font-size: 11px; }
+.ds-diagram { width: 100%; overflow: hidden; }
+.ds-diagram svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+
+/* =====================================================================
+   Inputs
+   ===================================================================== */
+.ds-field { display: flex; flex-direction: column; gap: 6px; }
+.ds-field-label { font-size: 13px; color: var(--ds-text-dim); font-weight: 560; }
+.ds-input, .ds-textarea, .ds-select, .ds-datepicker {
+  background: var(--ds-surface-2);
+  border: 1px solid var(--ds-border);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: var(--ds-rim);
+  border-radius: 14px; padding: 12px 14px; color: var(--ds-text); font-size: 15px;
+  transition: border-color 0.16s, box-shadow 0.16s, background 0.16s;
+}
+.ds-input::placeholder, .ds-textarea::placeholder { color: var(--ds-text-faint); }
+.ds-input:focus, .ds-textarea:focus, .ds-select:focus {
+  outline: none; border-color: rgba(10, 132, 255, 0.5);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: var(--ds-rim), 0 0 0 4px var(--ds-accent-soft);
+}
+.ds-textarea { min-height: 88px; resize: vertical; }
+.ds-checkbox { width: 20px; height: 20px; accent-color: var(--ds-accent); }
+
+/* =====================================================================
+   Buttons — glass capsule
+   ===================================================================== */
+.ds-button {
+  position: relative;
+  background: linear-gradient(135deg, var(--ds-accent), var(--ds-accent-2));
+  color: var(--ds-on-accent); border: none;
+  border-radius: 999px; padding: 12px 20px; font-weight: 650; font-size: 15px;
+  cursor: pointer; letter-spacing: -0.01em;
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.55),
+    0 6px 18px -4px rgba(10, 132, 255, 0.5);
+  transition: transform 0.18s var(--ds-spring), filter 0.16s, box-shadow 0.18s;
+  overflow: hidden;
+}
+.ds-button::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 55%);
+}
+.ds-button:hover { filter: brightness(1.05); box-shadow: inset 0 1px 0.5px rgba(255,255,255,0.55), 0 9px 24px -4px rgba(10, 132, 255, 0.55); }
+.ds-button:active { transform: scale(0.94); }
+
+/* =====================================================================
+   Mobile portrait
+   ===================================================================== */
+@media (max-width: 540px) {
+  .ds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .ds-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ds-row { flex-wrap: wrap; }
+  .ds-card { padding: 16px; }
+  .ds-heading { font-size: 23px; }
+  .ds-cal-cell { min-height: 48px; padding: 3px; }
+  .ds-cal-event { font-size: 9.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; animation-delay: 0ms !important; }
+}
