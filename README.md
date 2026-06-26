@@ -29,43 +29,37 @@ Everything runs on your machine. Your data stays local in SQLite. Your API keys 
 
 ### Prerequisites
 
-- **Node.js 20+** and **pnpm** (`npm i -g pnpm`)
+- **Node.js 20+** — [nodejs.org](https://nodejs.org)
 - An API key for any OpenAI-compatible LLM (see [Supported Providers](#supported-llm-providers) below)
 
-### 1. Clone & install
+### 1. Clone
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/genie-canvas.git
 cd genie-canvas
-pnpm install
 ```
 
-### 2. Configure
+### 2. Run the setup wizard
 
 ```bash
-cp .env.example .env
+node scripts/setup.mjs
 ```
 
-Open `.env` and fill in your LLM key. The default is set up for OpenAI:
+The interactive wizard will:
+- Check your Node.js and pnpm versions (installs pnpm if missing)
+- Let you pick your LLM provider from a menu (OpenAI, Z.ai, OpenRouter, Ollama, etc.)
+- Securely ask for your API key (masked input)
+- Optionally set a Tavily key for better web search
+- Write your `.env` file automatically
+- Run `pnpm install` and start the app — all in one go
 
-```dotenv
-LLM_BASE_URL=https://api.openai.com/v1
-LLM_API_KEY=sk-...        # ← your key here
-LLM_MODEL=gpt-4o
-LLM_FLAVOR=openai
+> **Manual setup**: if you prefer to configure by hand, copy `.env.example` → `.env` and fill in your keys, then `pnpm install && pnpm dev`.
+
+### 3. Open the app
+
 ```
-
-> For other providers (Z.ai GLM, OpenRouter, Anthropic, Ollama) see the `.env.example` file.
-
-### 3. Run
-
-```bash
-pnpm dev
+http://localhost:5173
 ```
-
-This starts two processes:
-- **Shell UI** → http://localhost:5173
-- **Orchestrator API** → http://localhost:8787
 
 ### 4. Try it
 

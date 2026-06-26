@@ -7,6 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "dev": "concurrently -n orchestrator,shell -c blue,magenta \"pnpm --filter @anr/orchestrator dev\" \"pnpm --filter @anr/shell dev\"",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
