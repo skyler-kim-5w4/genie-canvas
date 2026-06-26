@@ -1,11 +1,9 @@
-# Agent-Native Runtime — Project Status & Roadmap
+# Genie Canvas — Development Notes
 
-> Handoff doc for a fresh session. Read this first. It captures what exists, how
-> to run/build it, the conventions/gotchas, and the post-v1 work. The full
-> original spec is `AGENT_NATIVE_RUNTIME_PROMPT.md` (Korean) in this repo /
-> `~/Downloads`. **§11 covers everything built after the 6 phases (2026-06).**
+> Deep-dive reference for contributors and developers. For getting started, see [README.md](README.md).
+> This document covers internal architecture, conventions, gotchas, and post-v1 work.
 
-Repo: `~/agent-native-runtime` · pnpm monorepo, TypeScript strict, `any` banned.
+pnpm monorepo, TypeScript strict, `any` banned.
 Status: **all 6 phases done + real OpenClaw autonomous agent integrated + light
 "Liquid Glass" UI redesign + a Mac menu-bar control app.** ~89 tests pass,
 typecheck clean. The big post-v1 work is in **§11** (read it).

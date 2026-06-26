@@ -1,5 +1,5 @@
 /**
- * Live smoke test for the configured GLM-5.1 endpoint.
+ * Live smoke test for the configured LLM endpoint.
  *
  *   pnpm --filter @anr/llm smoke
  *
